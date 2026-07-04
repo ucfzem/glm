@@ -1,0 +1,590 @@
+<!DOCTYPE html><html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>GLM 4.7 Chat</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#0d0b08;
+    --panel:#15120d;
+    --gold:#f0c866;
+    --gold-dim:#c9a84c;
+    --ink:#f3ede0;
+    --ink-dim:#a89a80;
+    --line:#2a2418;
+  }
+  html,body{
+    height:100%;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:system-ui,-apple-system,sans-serif;
+  }
+  body{display:flex;flex-direction:column}
+  .header{
+    padding:14px 16px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    border-bottom:1px solid var(--line);
+    background:var(--panel);
+    position:sticky;top:0;z-index:10;
+  }
+  .header-left{display:flex;align-items:center;gap:10px}
+  .header h1{
+    font-size:16px;
+    font-weight:700;
+    letter-spacing:.02em;
+  }
+  .header h1 span{color:var(--gold)}
+  .badge{
+    font-size:10px;
+    background:rgba(240,200,102,.12);
+    color:var(--gold);
+    padding:4px 10px;
+    border-radius:20px;
+    border:1px solid rgba(240,200,102,.25);
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    font-weight:700;
+  }
+  .header-actions{display:flex;gap:8px}
+  .icon-btn{
+    width:36px;height:36px;
+    border-radius:50%;
+    border:1px solid var(--line);
+    background:transparent;
+    color:var(--gold-dim);
+    font-size:16px;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    transition:all .2s;
+  }
+  .icon-btn:active{background:rgba(240,200,102,.1);transform:scale(.93)}
+  .icon-btn:disabled{opacity:.3;cursor:default}
+  .chat{
+    flex:1;
+    overflow-y:auto;
+    padding:16px;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    scroll-behavior:smooth;
+  }
+  .msg{
+    max-width:88%;
+    padding:12px 16px;
+    border-radius:16px;
+    font-size:14.5px;
+    line-height:1.6;
+    word-wrap:break-word;
+    animation:fadeIn .25s ease;
+    position:relative;
+  }
+  @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .msg.user{
+    align-self:flex-end;
+    background:rgba(240,200,102,.12);
+    border:1px solid rgba(240,200,102,.2);
+    color:var(--ink);
+    border-bottom-right-radius:4px;
+  }
+  .msg.assistant{
+    align-self:flex-start;
+    background:var(--panel);
+    border:1px solid var(--line);
+    color:var(--ink-dim);
+    border-bottom-left-radius:4px;
+  }
+  .msg.assistant b{color:var(--ink)}
+  .msg.assistant code{
+    background:rgba(240,200,102,.08);
+    color:var(--gold);
+    padding:2px 6px;
+    border-radius:4px;
+    font-size:13px;
+  }
+  .msg.assistant pre{
+    background:rgba(0,0,0,.4);
+    border:1px solid var(--line);
+    border-radius:8px;
+    padding:12px;
+    overflow-x:auto;
+    margin:8px 0;
+    font-size:12.5px;
+    color:var(--gold);
+    white-space:pre-wrap;
+    position:relative;
+  }
+  .copy-code{
+    position:absolute;
+    top:6px;right:6px;
+    background:rgba(240,200,102,.15);
+    border:1px solid rgba(240,200,102,.3);
+    color:var(--gold);
+    padding:4px 8px;
+    border-radius:6px;
+    font-size:10px;
+    cursor:pointer;
+    opacity:0;
+    transition:opacity .2s;
+  }
+  .msg.assistant pre:hover .copy-code{opacity:1}
+  .msg.error{
+    align-self:center;
+    background:rgba(255,80,80,.1);
+    border:1px solid rgba(255,80,80,.3);
+    color:#ff8888;
+    font-size:13px;
+    text-align:center;
+  }
+  .typing{
+    align-self:flex-start;
+    padding:12px 18px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:16px;
+    border-bottom-left-radius:4px;
+    display:none;
+  }
+  .typing.show{display:flex;gap:5px}
+  .typing span{
+    width:7px;height:7px;
+    background:var(--gold-dim);
+    border-radius:50%;
+    animation:bounce .6s infinite alternate;
+  }
+  .typing span:nth-child(2){animation-delay:.15s}
+  .typing span:nth-child(3){animation-delay:.3s}
+  @keyframes bounce{to{opacity:.3;transform:translateY(-4px)}}
+  .cursor{
+    display:inline-block;
+    width:2px;
+    height:14px;
+    background:var(--gold);
+    margin-left:2px;
+    animation:blink 1s infinite;
+    vertical-align:middle;
+  }
+  @keyframes blink{0%,50%{opacity:1}51%,100%{opacity:0}}
+  .input-area{
+    padding:12px 16px;
+    border-top:1px solid var(--line);
+    background:var(--panel);
+    display:flex;
+    gap:10px;
+    position:sticky;bottom:0;
+  }
+  .input-area textarea{
+    flex:1;
+    background:var(--bg);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:12px 16px;
+    color:var(--ink);
+    font-size:15px;
+    font-family:inherit;
+    resize:none;
+    outline:none;
+    min-height:46px;
+    max-height:120px;
+    line-height:1.4;
+  }
+  .input-area textarea:focus{
+    border-color:rgba(240,200,102,.4);
+  }
+  .input-area textarea::placeholder{color:var(--ink-dim)}
+  .send-btn{
+    width:46px;height:46px;
+    border-radius:50%;
+    border:none;
+    background:var(--gold);
+    color:var(--bg);
+    font-size:20px;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-shrink:0;
+    transition:opacity .2s;
+  }
+  .send-btn:disabled{opacity:.3;cursor:default}
+  .send-btn:active{transform:scale(.93)}
+  .welcome{
+    text-align:center;
+    padding:40px 20px;
+    color:var(--ink-dim);
+  }
+  .welcome h2{
+    font-size:22px;
+    color:var(--ink);
+    margin-bottom:8px;
+  }
+  .welcome h2 span{color:var(--gold)}
+  .welcome p{font-size:13px;line-height:1.6}
+  .suggestions{
+    display:flex;flex-wrap:wrap;gap:8px;
+    justify-content:center;
+    margin-top:18px;
+  }
+  .suggestions button{
+    background:rgba(240,200,102,.08);
+    border:1px solid var(--line);
+    color:var(--gold-dim);
+    padding:8px 14px;
+    border-radius:20px;
+    font-size:12px;
+    cursor:pointer;
+    font-family:inherit;
+  }
+  .suggestions button:active{background:rgba(240,200,102,.18)}
+  .toast{
+    position:fixed;
+    bottom:80px;
+    left:50%;
+    transform:translateX(-50%) translateY(20px);
+    background:var(--panel);
+    border:1px solid var(--gold-dim);
+    color:var(--gold);
+    padding:10px 20px;
+    border-radius:20px;
+    font-size:13px;
+    opacity:0;
+    transition:all .3s;
+    pointer-events:none;
+    z-index:100;
+  }
+  .toast.show{
+    opacity:1;
+    transform:translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <h1>GLM <span>4.7</span></h1>
+    <div class="badge">✦ Gratuit</div>
+  </div>
+  <div class="header-actions">
+    <button class="icon-btn" onclick="exportChat()" title="Exporter">⬇</button>
+    <button class="icon-btn" onclick="clearChat()" title="Nouveau">✕</button>
+  </div>
+</div>
+
+<div class="chat" id="chat">
+  <div class="welcome" id="welcome">
+    <h2>Bonjour 👋<br>Je suis <span>GLM 4.7</span></h2>
+    <p>Modèle gratuit via OpenCode Zen.<br>Optimisé pour le code et le raisonnement.</p>
+    <div class="suggestions">
+      <button onclick="ask('Explique-moi async/await en JavaScript')">async/await JS</button>
+      <button onclick="ask('Écris un script Python pour scraper un site')">Python scraper</button>
+      <button onclick="ask('Quelles sont les bonnes pratiques REST API ?')">REST API</button>
+      <button onclick="ask('Explique le concept de transformers en IA')">Transformers</button>
+    </div>
+  </div>
+  <div class="typing" id="typing"><span></span><span></span><span></span></div>
+</div>
+
+<div class="input-area">
+  <textarea id="input" rows="1" placeholder="Posez votre question..."
+    oninput="autoGrow(this)"></textarea>
+  <button class="send-btn" id="sendBtn" onclick="send()">➤</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API_URL = 'https://opencode.ai/zen/v1/chat/completions';
+const MODEL = 'glm-4.7';
+const STORAGE_KEY = 'glm47_chat';
+
+const chat = document.getElementById('chat');
+const input = document.getElementById('input');
+const typing = document.getElementById('typing');
+const sendBtn = document.getElementById('sendBtn');
+const welcome = document.getElementById('welcome');
+const toast = document.getElementById('toast');
+
+let messages = [];
+let busy = false;
+
+function loadChat() {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    try {
+      messages = JSON.parse(saved);
+      messages.forEach(m => {
+        if (m.role === 'user' || m.role === 'assistant') {
+          addMsg(m.role, m.content, false);
+        }
+      });
+    } catch(e) { messages = []; }
+  }
+}
+
+function saveChat() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
+}
+
+function autoGrow(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+input.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    send();
+  }
+});
+
+function ask(text) {
+  input.value = text;
+  send();
+}
+
+function showToast(msg) {
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+function addMsg(role, content, save = true) {
+  welcome.style.display = 'none';
+  typing.classList.remove('show');
+
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+
+  if (role === 'assistant') {
+    div.innerHTML = formatText(content);
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'copy-code';
+    copyBtn.textContent = '📋 Copier';
+    copyBtn.onclick = () => {
+      navigator.clipboard.writeText(content).then(() => showToast('Copié !'));
+    };
+    div.querySelector('pre')?.appendChild(copyBtn);
+  } else {
+    div.textContent = content;
+  }
+
+  chat.insertBefore(div, typing);
+  chat.scrollTop = chat.scrollHeight;
+  if (save) saveChat();
+}
+
+function formatText(text) {
+  let html = '';
+  let codeBuffer = '';
+  let inCode = false;
+  let inLineCode = false;
+  let inBold = false;
+  let i = 0;
+
+  while (i < text.length) {
+    // Code block ```
+    if (text.slice(i, i+3) === '```') {
+      if (inCode) {
+        html += '<pre><code>' + escapeHtml(codeBuffer) + '</code></pre>';
+        codeBuffer = '';
+        inCode = false;
+        i += 3;
+        continue;
+      } else {
+        inCode = true;
+        i = text.indexOf('\n', i) + 1;
+        if (i === 0) i = text.length;
+        continue;
+      }
+    }
+
+    if (inCode) {
+      codeBuffer += text[i];
+      i++;
+      continue;
+    }
+
+    // Inline code `
+    if (text[i] === '`' && !inBold) {
+      if (inLineCode) {
+        html += '<code>' + escapeHtml(codeBuffer) + '</code>';
+        codeBuffer = '';
+        inLineCode = false;
+        i++;
+        continue;
+      } else {
+        inLineCode = true;
+        i++;
+        continue;
+      }
+    }
+
+    if (inLineCode) {
+      codeBuffer += text[i];
+      i++;
+      continue;
+    }
+
+    // Bold **
+    if (text.slice(i, i+2) === '**') {
+      if (inBold) {
+        html += '</b>';
+        inBold = false;
+      } else {
+        html += '<b>';
+        inBold = true;
+      }
+      i += 2;
+      continue;
+    }
+
+    // Newlines
+    if (text[i] === '\n') {
+      html += '<br>';
+      i++;
+      continue;
+    }
+
+    html += escapeHtml(text[i]);
+    i++;
+  }
+
+  if (inCode) html += '<pre><code>' + escapeHtml(codeBuffer) + '</code></pre>';
+  if (inLineCode) html += '<code>' + escapeHtml(codeBuffer) + '</code>';
+  if (inBold) html += '</b>';
+
+  return html;
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+async function send() {
+  const text = input.value.trim();
+  if (!text || busy) return;
+
+  input.value = '';
+  input.style.height = 'auto';
+  busy = true;
+  sendBtn.disabled = true;
+
+  messages.push({ role: 'user', content: text });
+  addMsg('user', text);
+
+  typing.classList.add('show');
+  chat.scrollTop = chat.scrollHeight;
+
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: MODEL,
+        messages: messages,
+        stream: true
+      })
+    });
+
+    if (!res.ok) {
+      const err = await res.text();
+      throw new Error(err);
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let assistantContent = '';
+
+    const assistantDiv = document.createElement('div');
+    assistantDiv.className = 'msg assistant';
+    typing.classList.remove('show');
+    chat.insertBefore(assistantDiv, typing);
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      const chunk = decoder.decode(value, { stream: true });
+      const lines = chunk.split('\n').filter(l => l.startsWith('data: '));
+
+      for (const line of lines) {
+        const data = line.slice(6);
+        if (data === '[DONE]') continue;
+
+        try {
+          const json = JSON.parse(data);
+          const delta = json.choices?.[0]?.delta?.content || '';
+          assistantContent += delta;
+          assistantDiv.innerHTML = formatText(assistantContent);
+          chat.scrollTop = chat.scrollHeight;
+        } catch(e) {}
+      }
+    }
+
+    messages.push({ role: 'assistant', content: assistantContent });
+    saveChat();
+
+    // Add copy button to code blocks
+    assistantDiv.querySelectorAll('pre').forEach(pre => {
+      const btn = document.createElement('button');
+      btn.className = 'copy-code';
+      btn.textContent = '📋 Copier';
+      btn.onclick = () => {
+        navigator.clipboard.writeText(pre.textContent).then(() => showToast('Copié !'));
+      };
+      pre.appendChild(btn);
+    });
+
+  } catch (err) {
+    typing.classList.remove('show');
+    const errorDiv = document.createElement('div');
+    errorDiv.className = 'msg error';
+    errorDiv.textContent = 'Erreur : ' + err.message;
+    chat.insertBefore(errorDiv, typing);
+  }
+
+  busy = false;
+  sendBtn.disabled = false;
+  input.focus();
+}
+
+function clearChat() {
+  if (messages.length === 0) return;
+  if (!confirm('Effacer toute la conversation ?')) return;
+  messages = [];
+  localStorage.removeItem(STORAGE_KEY);
+  chat.querySelectorAll('.msg').forEach(el => el.remove());
+  welcome.style.display = 'block';
+}
+
+function exportChat() {
+  if (messages.length === 0) {
+    showToast('Rien à exporter');
+    return;
+  }
+  const text = messages.map(m => {
+    const role = m.role === 'user' ? 'Vous' : 'GLM 4.7';
+    return role + ' :\n' + m.content;
+  }).join('\n\n---\n\n');
+  const blob = new Blob([text], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'glm47-chat-' + new Date().toISOString().slice(0,10) + '.txt';
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Conversation exportée');
+}
+
+loadChat();
+</script>
+</body>
+</html>
